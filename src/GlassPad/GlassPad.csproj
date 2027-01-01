@@ -9,10 +9,11 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>img\glasspad_icon.ico</ApplicationIcon>
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="GlassPad.PadTest" />
     <Reference Include="HIDMaestro.Core">
       <HintPath>..\..\lib\HIDMaestro\HIDMaestro.Core.dll</HintPath>
     </Reference>

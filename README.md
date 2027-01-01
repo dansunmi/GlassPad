@@ -4,10 +4,9 @@
 
 # GlassPad
 
-**Touchscreen → Gamepad Overlay for Windows**
+**An on-screen gamepad for Windows**
 
-Turn your touchscreen into a virtual Xbox controller — no hardware required.  
-Designed for the **ASUS ROG Flow Z13** and other touch-screen Windows laptops.
+Turn the touchscreen on your handheld, UMPC, tablet, or laptop into a virtual Xbox controller.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2011-informational)](https://www.microsoft.com/windows)
@@ -26,9 +25,10 @@ Designed for the **ASUS ROG Flow Z13** and other touch-screen Windows laptops.
 
 ## Features
 
-- **Fully transparent overlay** — touches pass through to the game where no buttons exist
+- **Transparent overlay** — touches outside the controls and stick areas pass through to the game
 - **Virtual Xbox controller** via HIDMaestro (UMDF2 Windows driver)
 - Analog sticks, triggers, bumpers, face buttons, **L3 / R3**, D-pad (4-way / 8-way), guide button
+- **Floating sticks** — choose a touch area shape and dead zone for each stick independently
 - **D-pad visual feedback** — cyan arm highlights on press; 8-way mode shows a surrounding ring
 - **Edit mode** — drag and resize any button, adjust opacity, save layout
 - Layout persists across sessions (`%AppData%\GlassPad\layout.json`)
@@ -45,7 +45,7 @@ Designed for the **ASUS ROG Flow Z13** and other touch-screen Windows laptops.
 | Architecture | x64 |
 | .NET | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
 | Driver | HIDMaestro UMDF2 — installed automatically on first launch |
-| Hardware | Any Windows touch-screen device (optimized for ROG Flow Z13) |
+| Hardware | A PC with a touchscreen |
 
 > **Administrator privileges are required on every launch** with HIDMaestro 2.x;
 > Windows displays an elevation prompt when you open GlassPad.
@@ -54,7 +54,7 @@ Designed for the **ASUS ROG Flow Z13** and other touch-screen Windows laptops.
 > **Upgrading from GlassPad v1.0.1:** close the old app first. HIDMaestro 1.x and
 > 2.x applications should not run together on the same PC; update other apps using
 > HIDMaestro before running them together. The first 2.x launch updates the driver.
-> See the upstream [migration notes](https://github.com/hifihedgehog/HIDMaestro/blob/v2.0.3/docs/MIGRATION.md).
+> See the upstream [migration notes](https://github.com/hifihedgehog/HIDMaestro/blob/v2.4.5/docs/MIGRATION.md).
 
 ---
 
@@ -79,7 +79,7 @@ The output in `publish/win-x64/` includes `GlassPad.exe`, `GlassPad-LICENSE.txt`
 The same notices are embedded in the executable and can be read offline from
 **About → Open-source licenses**, even when only the EXE is copied.
 
-Run the SDK/profile and axis-allocation checks without installing a driver:
+Run the WPF stick, layout, SDK profile and axis-allocation checks without installing a driver:
 
 ```powershell
 dotnet run --project src/GlassPad.PadTest -c Release -- --offline
@@ -118,6 +118,33 @@ five A-button presses for inspection in `joy.cpl`.
 | **ℹ** | About, controller status, and open-source licenses |
 | **⊘** (hold) | Temporarily disable overlay |
 
+### Stick controls
+
+Open **≡ → ✎** and choose **Fixed** or **Floating** for each stick. New layouts
+and layouts saved in v1.0.x start with both sticks set to **Fixed**.
+
+- **Fixed** uses the center of the displayed stick. Touching off-center immediately
+  moves the stick in that direction.
+- **Floating** starts at neutral wherever you touch inside the dashed area. Drag
+  from there to move, even past the edge. Lift your finger to return to neutral.
+  The next touch sets a new center. Buttons and the D-pad take priority where they overlap the area.
+- **Touch area** lets you choose **Rectangle** (default) or **Ellipse** for each
+  floating stick. **Rectangle** accepts touches in all four corners of the area.
+  The stick itself stays round and its sensitivity is the same with either shape.
+- **Dead zone** ignores small movements around the floating center. Each stick
+  starts at 5% and can be adjusted from 0% to 30%.
+
+When you first select **Floating**, the touch area expands to 320 × 210
+(smaller on compact screens), with a 10-pixel gap from the bottom and the
+nearest side of the screen. If you moved the fixed stick, the area expands
+around its center instead.
+
+Drag the area to move it or drag its orange handle to resize it. A larger area
+gives you more room to start a touch without requiring a longer drag for full input.
+Tap **Save** to keep each stick's position and size separately for **Fixed** and
+**Floating**. **Reset** restores both sticks to their default positions,
+sizes, modes, touch area shapes and dead zones.
+
 ---
 
 ## Project Structure
@@ -146,6 +173,13 @@ lib/
 
 ## Changelog
 
+### v1.1.0
+- Added **Floating** mode for each stick. Your first touch sets the center.
+- Choose a rectangular or elliptical touch area and adjust the dead zone for each stick.
+- GlassPad remembers separate positions and sizes for **Fixed** and **Floating** modes.
+- Fixed off-center input after resizing fixed sticks, including non-square layouts.
+- Updated HIDMaestro from **2.0.3 to 2.4.5**, including its license and third-party notices.
+
 ### v1.0.2
 - Embed license texts and show them in **About → Open-source licenses**; include them in publish output
 - Upgrade HIDMaestro from **1.3.15 to 2.0.3**, including its third-party notices
@@ -163,7 +197,7 @@ lib/
 
 ## Credits
 
-- **[HIDMaestro SDK v2.0.3](https://github.com/hifihedgehog/HIDMaestro/releases/tag/v2.0.3)** — virtual controller driver ([MIT License](lib/HIDMaestro/LICENSE), [third-party notices](lib/HIDMaestro/THIRD-PARTY-NOTICES.txt))
+- **[HIDMaestro SDK v2.4.5](https://github.com/hifihedgehog/HIDMaestro/releases/tag/v2.4.5)** — virtual controller driver ([MIT License](lib/HIDMaestro/LICENSE), [third-party notices](lib/HIDMaestro/THIRD-PARTY-NOTICES.txt))
 - Built with C# / .NET 10 / WPF
 
 ---

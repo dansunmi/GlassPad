@@ -6,6 +6,7 @@ internal static class OfflineChecks
     // Load the real SDK's catalog without installing a driver or creating a device.
     internal static int Run()
     {
+        StickChecks.Run();
         using var context = new HMContext();
         int loaded = context.LoadDefaultProfiles();
         if (loaded == 0) throw new Exception("The SDK catalog is empty.");

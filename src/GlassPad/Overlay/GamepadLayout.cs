@@ -15,13 +15,16 @@ internal sealed class GamepadLayout
     private readonly List<(FrameworkElement Element, string Tag)> _buttons      = [];
     private readonly List<StickZone>                              _sticks        = [];
     private readonly List<FrameworkElement>                       _stickElements = [];
+    // The active mode lives on the canvas, as in existing layout files.
+    private readonly Dictionary<StickZone, Rect> _inactiveBounds = [];
 
     // 기본 레이아웃 (Reset용) — AllEditable 순서와 동일
-    private readonly List<(FrameworkElement El, double L, double T, double W, double H)> _defaults = [];
+    private readonly List<(FrameworkElement El, Rect Bounds)> _defaults = [];
 
     internal IReadOnlyList<(FrameworkElement Element, string Tag)> Buttons  => _buttons;
     internal IReadOnlyList<StickZone>        Sticks   => _sticks;
     internal DpadZone?                       Dpad     { get; private set; }
+    internal event Action<FrameworkElement>? StickBoundsChanged;
 
     // 편집 가능한 전체 요소: 버튼 → 스틱 → D-pad 순
     internal IReadOnlyList<FrameworkElement> AllEditable
@@ -35,6 +38,7 @@ internal sealed class GamepadLayout
         _buttons.Clear();
         _sticks.Clear();
         _stickElements.Clear();
+        _inactiveBounds.Clear();
         _defaults.Clear();
         Dpad = null;
 
@@ -50,7 +54,7 @@ internal sealed class GamepadLayout
         DpadAt(175, h * 0.52);
 
         // ── Left stick ───────────────────────────────────────────
-        Stick("LS", 260, h * 0.78);
+        Stick("LS", 260, h * 0.78, new Size(w, h));
 
         // ── A / B / X / Y ────────────────────────────────────────
         double fcx = w - 175, fcy = h * 0.52, fd = 83;
@@ -64,7 +68,7 @@ internal sealed class GamepadLayout
         Circle("R3", "#B3304060", w - 190, 124, 44);
 
         // ── Right stick ──────────────────────────────────────────
-        Stick("RS", w - 300, h * 0.78);
+        Stick("RS", w - 300, h * 0.78, new Size(w, h));
 
         // ── Center cluster ───────────────────────────────────────
         Circle("⊟", "#B3404055", w / 2 - 115, h * 0.90, 52);
@@ -73,34 +77,60 @@ internal sealed class GamepadLayout
 
         // 기본 위치 기록 (AllEditable 순서 그대로)
         foreach (var el in AllEditable)
-            _defaults.Add((el, Canvas.GetLeft(el), Canvas.GetTop(el), el.Width, el.Height));
+            _defaults.Add((el, BoundsOf(el)));
     }
 
     // ── Reset / Save / Load ──────────────────────────────────────────
 
     internal void Reset()
     {
-        foreach (var (el, l, t, w, h) in _defaults)
+        foreach (var stick in _sticks)
         {
-            Canvas.SetLeft(el, l);
-            Canvas.SetTop(el, t);
-            el.Width      = w;
-            el.Height     = h;
+            stick.Cancel();
+            stick.Floating = false;
+            stick.Rectangular = true;
+            stick.DeadZonePercent = StickZone.DefaultDeadZone;
+        }
+        _inactiveBounds.Clear();
+        foreach (var (el, bounds) in _defaults)
+        {
+            ApplyBounds(el, bounds);
             el.Opacity    = 1.0;
             el.Visibility = Visibility.Visible;
         }
     }
 
+    private static Rect BoundsOf(FrameworkElement el) =>
+        new(Canvas.GetLeft(el), Canvas.GetTop(el), el.Width, el.Height);
+
+    private static void ApplyBounds(FrameworkElement el, Rect bounds)
+    {
+        Canvas.SetLeft(el, bounds.Left);
+        Canvas.SetTop(el, bounds.Top);
+        el.Width = bounds.Width;
+        el.Height = bounds.Height;
+    }
+
+    private static object WriteBounds(Rect bounds) => new
+    {
+        left = bounds.Left, top = bounds.Top, width = bounds.Width, height = bounds.Height,
+    };
+
+    private static Rect ReadBounds(JsonElement item) =>
+        new(item.GetProperty("left").GetDouble(), item.GetProperty("top").GetDouble(),
+            item.GetProperty("width").GetDouble(), item.GetProperty("height").GetDouble());
+
     internal void SaveLayout(string filePath, double opacity, int dpadMode = 4)
     {
-        var items = _defaults.Select(d => new
+        var items = _defaults.Select(d => WriteBounds(BoundsOf(d.El)));
+        var sticks = _sticks.ToDictionary(s => s.Name, s => new
         {
-            left   = Canvas.GetLeft(d.El),
-            top    = Canvas.GetTop(d.El),
-            width  = d.El.Width,
-            height = d.El.Height,
+            floating = s.Floating,
+            inactiveBounds = _inactiveBounds.TryGetValue(s, out var bounds) ? WriteBounds(bounds) : null,
+            areaShape = s.Rectangular ? "rectangle" : "ellipse",
+            deadZonePercent = s.DeadZonePercent,
         });
-        var root = new { opacity, dpadMode, elements = items };
+        var root = new { opacity, dpadMode, sticks, elements = items };
         string? dir = System.IO.Path.GetDirectoryName(filePath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         File.WriteAllText(filePath,
@@ -118,16 +148,33 @@ internal sealed class GamepadLayout
             var root      = doc.RootElement;
             if (root.TryGetProperty("opacity",  out var op)) opacity  = op.GetDouble();
             if (root.TryGetProperty("dpadMode", out var dm)) dpadMode = dm.GetInt32();
+            root.TryGetProperty("sticks", out var settings);
+            foreach (var stick in _sticks)
+            {
+                JsonElement options = default;
+                if (settings.ValueKind == JsonValueKind.Object)
+                    settings.TryGetProperty(stick.Name, out options);
+                bool hasOptions = options.ValueKind == JsonValueKind.Object;
+                stick.Floating = hasOptions && options.TryGetProperty("floating", out var mode)
+                    && mode.ValueKind == JsonValueKind.True;
+                // Discard any swap triggered by loading. Older files only know the active bounds.
+                _inactiveBounds.Remove(stick);
+                if (hasOptions && options.TryGetProperty("inactiveBounds", out var bounds)
+                    && bounds.ValueKind == JsonValueKind.Object)
+                    _inactiveBounds[stick] = ReadBounds(bounds);
+                stick.Rectangular = !(hasOptions && options.TryGetProperty("areaShape", out var shape)
+                    && shape.ValueKind == JsonValueKind.String && shape.GetString() == "ellipse");
+                stick.DeadZonePercent = hasOptions && options.TryGetProperty("deadZonePercent", out var dead)
+                    && dead.ValueKind == JsonValueKind.Number && dead.TryGetInt32(out int percent)
+                    ? percent : StickZone.DefaultDeadZone;
+            }
             if (!root.TryGetProperty("elements", out var els)) return;
             int i = 0;
             foreach (var item in els.EnumerateArray())
             {
                 if (i >= _defaults.Count) break;
                 var el = _defaults[i].El;
-                Canvas.SetLeft(el, item.GetProperty("left").GetDouble());
-                Canvas.SetTop(el,  item.GetProperty("top").GetDouble());
-                el.Width   = item.GetProperty("width").GetDouble();
-                el.Height  = item.GetProperty("height").GetDouble();
+                ApplyBounds(el, ReadBounds(item));
                 el.Opacity = opacity;
                 i++;
             }
@@ -179,15 +226,43 @@ internal sealed class GamepadLayout
         _buttons.Add((g, tag));
     }
 
-    private void Stick(string name, double cx, double cy)
+    private void Stick(string name, double cx, double cy, Size screen)
     {
         var zone = new StickZone(name);
         _sticks.Add(zone);
-        var el = zone.Build();
+        var el = zone.Element;
         Canvas.SetLeft(el, cx - StickZone.Outer / 2);
         Canvas.SetTop(el,  cy - StickZone.Outer / 2);
+        var defaultFixed = BoundsOf(el);
+        zone.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(StickZone.Floating)) return;
+            var current = BoundsOf(el);
+            if (!_inactiveBounds.TryGetValue(zone, out var next))
+                next = zone.Floating
+                    ? InitialFloatingArea(screen, current, current == defaultFixed, name == "LS")
+                    : defaultFixed;
+            _inactiveBounds[zone] = current;
+            ApplyBounds(el, next);
+            StickBoundsChanged?.Invoke(el);
+        };
         _canvas.Children.Add(el);
         _stickElements.Add(el);
+    }
+
+    private static Rect InitialFloatingArea(Size screen, Rect stick, bool useCorner, bool left)
+    {
+        // Leave room for the center buttons and the D-pad on smaller screens.
+        double width = Math.Min(320, screen.Width / 3);
+        double height = Math.Min(210, screen.Height * .28);
+        double maxX = screen.Width - width, maxY = screen.Height - height;
+        const double inset = 10;
+        if (useCorner) return new Rect(left ? inset : maxX - inset, maxY - inset, width, height);
+
+        // A manually placed stick already marks the user's preferred thumb position.
+        double x = stick.Left + (stick.Width - width) / 2;
+        double y = stick.Top + (stick.Height - height) / 2;
+        return new Rect(Math.Clamp(x, 0, maxX), Math.Clamp(y, 0, maxY), width, height);
     }
 
     private void DpadAt(double cx, double cy)

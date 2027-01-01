@@ -63,6 +63,8 @@ public partial class MainWindow : Window
                     ? DpadZone.DpadMode.Eight : DpadZone.DpadMode.Four;
         }
 
+        StickSettings.ItemsSource = _layout.Sticks;
+
         // 버튼 터치 → XInput (DpadZone과 동일한 캡처 패턴 — 동시 입력 지원)
         foreach (var (el, tag) in _layout.Buttons)
         {
@@ -102,7 +104,7 @@ public partial class MainWindow : Window
             _layout.Dpad.HatChanged += hat => _pad?.SetDpad(hat);
 
         // 편집 모드 매니저
-        _editor = new LayoutEditor(EditCanvas, _layout.AllEditable);
+        _editor = new LayoutEditor(EditCanvas, _layout);
 
         // DisableButton: 누르는 동안 오버레이 비활성화
         DisableButton.AddHandler(UIElement.TouchDownEvent,
@@ -166,6 +168,7 @@ public partial class MainWindow : Window
     {
         CloseFab();
         _editActive = !_editActive;
+        if (_editActive) CancelStickTouches();
         _editor?.Toggle();
         EditPanel.Visibility = _editActive ? Visibility.Visible : Visibility.Collapsed;
         if (_editActive) SyncDpadModeButtons();
@@ -252,9 +255,16 @@ public partial class MainWindow : Window
 
     // ── 비활성화 버튼 ────────────────────────────────────────────────
 
+    private void CancelStickTouches()
+    {
+        if (_layout is null) return;
+        foreach (var stick in _layout.Sticks) stick.Cancel();
+    }
+
     private void SetOverlayEnabled(bool enabled)
     {
         if (_layout is null) return;
+        if (!enabled) CancelStickTouches();
         var vis = enabled ? Visibility.Visible : Visibility.Collapsed;
         foreach (var el in _layout.AllEditable)
             el.Visibility = vis;

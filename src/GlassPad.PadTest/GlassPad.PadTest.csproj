@@ -15,8 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\GlassPad\Input\GamepadAxes.cs" Link="GamepadAxes.cs" />
-    <Compile Include="..\GlassPad\Input\PadService.cs" Link="PadService.cs" />
+    <ProjectReference Include="..\GlassPad\GlassPad.csproj" />
   </ItemGroup>
 
 </Project>

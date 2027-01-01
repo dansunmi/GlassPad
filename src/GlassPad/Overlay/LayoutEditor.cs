@@ -37,10 +37,11 @@ internal sealed class LayoutEditor
 
     internal bool IsActive { get; private set; }
 
-    internal LayoutEditor(Canvas editCanvas, IReadOnlyList<FrameworkElement> elements)
+    internal LayoutEditor(Canvas editCanvas, GamepadLayout layout)
     {
         _editCanvas = editCanvas;
-        _elements   = elements;
+        _elements   = layout.AllEditable;
+        layout.StickBoundsChanged += SyncHandle;
     }
 
     internal void Toggle()
@@ -129,8 +130,7 @@ internal sealed class LayoutEditor
             StrokeThickness = 1.5,
             IsHitTestVisible = false,
         };
-        Canvas.SetLeft(resize, l + w - HandleSize / 2);
-        Canvas.SetTop(resize,  t + h - HandleSize / 2);
+        PositionHandle(resize, l + w, t + h);
         _editCanvas.Children.Add(resize);
 
         _handles.Add((el, drag, resize));
@@ -211,6 +211,17 @@ internal sealed class LayoutEditor
 
     // ── Helpers ──────────────────────────────────────────────────────
 
+    private void PositionHandle(Ellipse handle, double right, double bottom)
+    {
+        // Keep the entire grip reachable when the area touches a screen edge.
+        double x = right - HandleSize / 2;
+        double y = bottom - HandleSize / 2;
+        if (_editCanvas.ActualWidth > 0) x = Math.Min(x, _editCanvas.ActualWidth - HandleSize);
+        if (_editCanvas.ActualHeight > 0) y = Math.Min(y, _editCanvas.ActualHeight - HandleSize);
+        Canvas.SetLeft(handle, x);
+        Canvas.SetTop(handle, y);
+    }
+
     private void SyncHandle(FrameworkElement el)
     {
         foreach (var (target, drag, resize) in _handles)
@@ -224,8 +235,7 @@ internal sealed class LayoutEditor
             Canvas.SetLeft(drag, l);
             Canvas.SetTop(drag,  t);
 
-            Canvas.SetLeft(resize, l + w - HandleSize / 2);
-            Canvas.SetTop(resize,  t + h - HandleSize / 2);
+            PositionHandle(resize, l + w, t + h);
             break;
         }
     }
