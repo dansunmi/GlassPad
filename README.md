@@ -18,7 +18,16 @@ Turn the touchscreen on your handheld, UMPC, tablet, or laptop into a virtual Xb
 ---
 
 <div align="center">
-<img src="src/GlassPad/img/screenshot 2026-06-09 231130.png" width="720" alt="GlassPad screenshot"/>
+  <table>
+    <tr>
+      <th align="center">Fixed sticks</th>
+      <th align="center">Floating sticks</th>
+    </tr>
+    <tr>
+      <td align="center" width="50%"><img src="src/GlassPad/img/screenshot 2026-06-09 231130.png" width="420" alt="GlassPad with fixed sticks"/></td>
+      <td align="center" width="50%"><img src="src/GlassPad/img/glass_Floating.gif" width="420" alt="GlassPad floating sticks in action"/></td>
+    </tr>
+  </table>
 </div>
 
 ---
@@ -28,7 +37,7 @@ Turn the touchscreen on your handheld, UMPC, tablet, or laptop into a virtual Xb
 - **Transparent overlay** — touches outside the controls and stick areas pass through to the game
 - **Virtual Xbox controller** via HIDMaestro (UMDF2 Windows driver)
 - Analog sticks, triggers, bumpers, face buttons, **L3 / R3**, D-pad (4-way / 8-way), guide button
-- **Floating sticks** — choose a touch area shape and dead zone for each stick independently
+- [**Floating sticks**](#stick-controls) — choose a touch area shape and dead zone for each stick independently
 - **D-pad visual feedback** — cyan arm highlights on press; 8-way mode shows a surrounding ring
 - **Edit mode** — drag and resize any button, adjust opacity, save layout
 - Layout persists across sessions (`%AppData%\GlassPad\layout.json`)
